@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Participle Particle Accelerator</title>
+    
+    <!-- Reliable Production CDNs for GitHub Pages -->
+    <script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+    <script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+    <script crossorigin src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.6/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Inter:wght@400;700&display=swap');
+        
+        body, html { 
+            margin: 0; 
+            padding: 0;
+            width: 100vw;
+            height: 100vh;
+            font-family: 'Inter', sans-serif; 
+            background-color: #020617; /* Slate 950 */
+            color: white;
+            /* Prevents pull-to-refresh and back-swipes on mobile */
+            touch-action: none;
+            -webkit-user-select: none;
+            user-select: none;
+            overflow: hidden;
+        }
+
+        .font-scifi { font-family: 'Orbitron', sans-serif; }
+
+        .bg-grid {
+            background-image: 
+                linear-gradient(rgba(34, 211, 238, 0.07) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(34, 211, 238, 0.07) 1px, transparent 1px);
+            background-size: 30px 30px;
+            background-position: center top;
+        }
+
+        .particle-glow {
+            box-shadow: 0 0 20px 5px rgba(34, 211, 238, 0.6), inset 0 0 15px rgba(255, 255, 255, 0.8);
+            border: 2px solid #67e8f9;
+            background: radial-gradient(circle, #22d3ee 0%, #0891b2 100%);
+        }
+
+        .anim-surge {
+            animation: digitalSurge 0.6s ease-out forwards;
+        }
+        @keyframes digitalSurge {
+            0% { transform: translate(-50%, -50%) scale(1); filter: brightness(1); }
+            40% { transform: translate(-50%, -50%) scale(1.3); filter: brightness(2); box-shadow: 0 0 40px 20px rgba(74, 222, 128, 0.8); background: #4ade80;}
+            100% { transform: translate(-50%, -50%) scale(0); filter: brightness(3); opacity: 0; }
+        }
+
+        .anim-pop {
+            animation: comicalPop 0.5s ease-out forwards;
+        }
+        @keyframes comicalPop {
+            0% { transform: translate(-50%, -50%) scale(1); }
+            30% { transform: translate(-50%, -50%) scale(1.5) rotate(-15deg); background: #ef4444; border-color: #f87171; box-shadow: 0 0 30px #ef4444;}
+            100% { transform: translate(-50%, -50%) scale(0); opacity: 0; }
+        }
+
+        .port {
+            position: relative;
+            overflow: hidden;
+        }
+        .port::after {
+            content: '';
+            position: absolute;
+            bottom: 0; left: 0; right: 0; height: 4px;
+            background: #22d3ee;
+            box-shadow: 0 -5px 15px rgba(34, 211, 238, 0.8);
+        }
+        .port-active {
+            background-color: rgba(34, 211, 238, 0.15);
+            border-color: #22d3ee;
+        }
+
+        /* UI Animations */
+        .fade-in { animation: fadeIn 0.3s ease-out forwards; }
+        @keyframes fadeIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
+    </style>
+</head>
+<body>
+    <div id="root" class="w-full h-full flex flex-col"></div>
+
+    <script type="text/babel">
+        // Direct object destruction from window to avoid import errors
+        const { useState, useEffect, useRef, useCallback } = window.React;
+
+        const VERB_DATA = [
+            { base: "forget", past: "forgotten" },
+            { base: "lose", past: "lost" },
+            { base: "try", past: "tried" },
+            { base: "do", past: "done" },
+            { base: "get", past: "gotten" },
+            { base: "write", past: "written" },
+            { base: "see", past: "seen" },
+            { base: "eat", past: "eaten" },
+            { base: "go", past: "gone" },
+            { base: "give", past: "given" },
+            { base: "take", past: "taken" },
+            { base: "know", past: "known" },
+            { base: "speak", past: "spoken" },
+            { base: "buy", past: "bought" },
+            { base: "think", past: "thought" }
+        ];
+
+        const AudioEngine = {
+            ctx: null,
+            init() {
+                if (!this.ctx) {
+                    this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+                if (this.ctx.state === 'suspended') this.ctx.resume();
+            },
+            playSurge() {
+                if (!this.ctx) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.type = 'sine';
+                // Ascending digital chirp
+                osc.frequency.setValueAtTime(400, this.ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(1800, this.ctx.currentTime + 0.3);
+                gain.gain.setValueAtTime(0, this.ctx.currentTime);
+                gain.gain.linearRampToValueAtTime(0.2, this.ctx.currentTime + 0.05);
+                gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.4);
+                osc.start(); osc.stop(this.ctx.currentTime + 0.4);
+            },
+            playPop() {
+                if (!this.ctx) return;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.type = 'sawtooth';
+                // Sharp downward pop
+                osc.frequency.setValueAtTime(600, this.ctx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(100, this.ctx.currentTime + 0.2);
+                gain.gain.setValueAtTime(0, this.ctx.currentTime);
+                gain.gain.linearRampToValueAtTime(0.3, this.ctx.currentTime + 0.02);
+                gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.2);
+                osc.start(); osc.stop(this.ctx.currentTime + 0.2);
+            }
+        };
+
+        // Helper to shuffle arrays
+        const shuffle = (array) => [...array].sort(() => Math.random() - 0.5);
+
+        function App() {
+            // Screen state: start, play, review
+            const [view, setView] = useState('start');
+            const [score, setScore] = useState(0);
+            
+            // Game mechanics state
+            const [currentVerb, setCurrentVerb] = useState(null);
+            const [ports, setPorts] = useState([]);
+            
+            // Physics and Animation State
+            const [bubblePos, setBubblePos] = useState({ x: 50, y: 10 }); // Percentages
+            const [isDragging, setIsDragging] = useState(false);
+            const [animState, setAnimState] = useState('falling'); // 'falling', 'surge', 'pop'
+            
+            // Refs
+            const boardRef = useRef(null);
+            const gameLoopRef = useRef(null);
+            const speedRef = useRef(0.25); // Speed multiplier
+
+            const generateRound = useCallback(() => {
+                // Pick target
+                const target = VERB_DATA[Math.floor(Math.random() * VERB_DATA.length)];
+                
+                // Pick 2 random distractors
+                const distractors = shuffle(VERB_DATA.filter(v => v.base !== target.base)).slice(0, 2);
+                
+                // Set the ports
+                const roundPorts = shuffle([target.past, distractors[0].past, distractors[1].past]);
+                
+                setCurrentVerb(target);
+                setPorts(roundPorts);
+                setBubblePos({ x: 50, y: 5 }); // Start near top
+                setAnimState('falling');
+                setIsDragging(false);
+                
+                // Slightly increase speed as score goes up
+                speedRef.current = 0.25 + (Math.min(score, 20) * 0.015);
+            }, [score]);
+
+            const startGame = () => {
+                AudioEngine.init();
+                setScore(0);
+                generateRound();
+                setView('play');
+            };
+
+            useEffect(() => {
+                if (view !== 'play' || animState !== 'falling') {
+                    cancelAnimationFrame(gameLoopRef.current);
+                    return;
+                }
+
+                const loop = () => {
+                    setBubblePos(prev => {
+                        // If user is dragging, do not apply gravity
+                        if (isDragging) return prev;
+                        
+                        const nextY = prev.y + speedRef.current;
+                        
+                        // Check if missed completely (hit the floor)
+                        if (nextY > 90) {
+                            handleMiss();
+                            return prev;
+                        }
+                        
+                        return { ...prev, y: nextY };
+                    });
+                    gameLoopRef.current = requestAnimationFrame(loop);
+                };
+
+                gameLoopRef.current = requestAnimationFrame(loop);
+                
+                return () => cancelAnimationFrame(gameLoopRef.current);
+            }, [view, animState, isDragging]);
+
+            const resolveDrop = (dropPos) => {
+                // If dropped high up, just resume falling
+                if (dropPos.y < 70) {
+                    setIsDragging(false);
+                    return;
+                }
+
+                // Dropped in the collection zone! Determine which port (thirds of screen)
+                let selectedPortIndex = 0;
+                if (dropPos.x > 33.3 && dropPos.x <= 66.6) selectedPortIndex = 1;
+                if (dropPos.x > 66.6) selectedPortIndex = 2;
+
+                const selectedWord = ports[selectedPortIndex];
+
+                if (selectedWord === currentVerb.past) {
+                    // CORRECT MATCH
+                    AudioEngine.playSurge();
+                    setAnimState('surge');
+                    setScore(s => s + 100);
+                    // Wait for animation, then next round
+                    setTimeout(generateRound, 600);
+                } else {
+                    // WRONG MATCH
+                    AudioEngine.playPop();
+                    setAnimState('pop');
+                    setTimeout(() => setView('review'), 500);
+                }
+            };
+
+            const handleMiss = () => {
+                AudioEngine.playPop();
+                setAnimState('pop');
+                setIsDragging(false);
+                setTimeout(() => setView('review'), 500);
+            };
+
+            const handlePointerDown = (e) => {
+                if (animState !== 'falling') return;
+                // Important: Resume audio context if locked (Safari workaround)
+                AudioEngine.init();
+                setIsDragging(true);
+            };
+
+            const handlePointerMove = (e) => {
+                if (!isDragging || !boardRef.current) return;
+                
+                const rect = boardRef.current.getBoundingClientRect();
+                
+                // Calculate percentage coordinates
+                let x = ((e.clientX - rect.left) / rect.width) * 100;
+                let y = ((e.clientY - rect.top) / rect.height) * 100;
+                
+                // Clamp to screen bounds
+                x = Math.max(5, Math.min(x, 95));
+                y = Math.max(5, Math.min(y, 95));
+
+                setBubblePos({ x, y });
+            };
+
+            const handlePointerUp = () => {
+                if (!isDragging) return;
+                setIsDragging(false);
+                resolveDrop(bubblePos);
+            };
+
+            if (view === 'start') {
+                return (
+                    <div className="w-full h-full flex flex-col items-center justify-center p-8 text-center bg-grid">
+                        <div className="w-24 h-24 rounded-full particle-glow flex items-center justify-center mb-8 animate-pulse">
+                            <span className="font-scifi text-2xl text-white font-black">do</span>
+                        </div>
+                        <h1 className="text-4xl md:text-5xl font-scifi font-black text-cyan-400 mb-4 tracking-widest uppercase text-shadow">Participle<br/>Accelerator</h1>
+                        <p className="text-slate-400 mb-12 max-w-sm">Grab the falling base verbs and drop them into the correct past participle ports.</p>
+                        <button 
+                            onClick={startGame}
+                            className="bg-cyan-500 text-slate-950 font-scifi font-black text-2xl px-12 py-4 rounded-xl shadow-[0_0_20px_rgba(34,211,238,0.5)] active:scale-95 transition-all"
+                        >
+                            INITIALIZE
+                        </button>
+                    </div>
+                );
+            }
+
+            if (view === 'review') {
+                return (
+                    <div className="w-full h-full flex flex-col items-center justify-center p-6 bg-slate-900 fade-in z-50">
+                        <div className="bg-slate-800 border-2 border-red-500 rounded-3xl p-8 max-w-sm w-full text-center shadow-2xl relative overflow-hidden">
+                            <div className="absolute top-0 left-0 right-0 h-2 bg-red-500"></div>
+                            <h2 className="text-3xl font-black text-red-400 mb-6 font-scifi">COLLISION ERROR</h2>
+                            
+                            <p className="text-slate-300 text-lg mb-8">
+                                The past participle of<br/>
+                                <span className="text-3xl font-black text-cyan-400 block my-2">"{currentVerb.base}"</span>
+                                is<br/>
+                                <span className="text-3xl font-black text-green-400 block my-2">"{currentVerb.past}"</span>
+                            </p>
+
+                            <button 
+                                onClick={generateRound}
+                                onClick={() => { setView('play'); generateRound(); }}
+                                className="w-full bg-slate-700 text-white font-bold text-xl px-6 py-4 rounded-xl hover:bg-slate-600 active:scale-95 transition-transform"
+                            >
+                                Continue sequence
+                            </button>
+                        </div>
+                    </div>
+                );
+            }
+
+            return (
+                <div 
+                    ref={boardRef}
+                    className="w-full h-full flex flex-col relative bg-grid"
+                    onPointerMove={handlePointerMove}
+                    onPointerUp={handlePointerUp}
+                    onPointerCancel={handlePointerUp}
+                    onPointerLeave={handlePointerUp}
+                >
+                    {/* HUD */}
+                    <div className="absolute top-0 w-full p-4 flex justify-between items-center z-10 pointer-events-none">
+                        <div className="font-scifi text-cyan-400 font-bold tracking-widest text-sm bg-slate-900/80 px-4 py-2 rounded-full border border-cyan-900">
+                            SCORE: {score}
+                        </div>
+                    </div>
+
+                    {/* The Particle (Bubble) */}
+                    <div 
+                        onPointerDown={handlePointerDown}
+                        className={`absolute rounded-full flex items-center justify-center font-bold text-lg md:text-2xl shadow-lg cursor-grab active:cursor-grabbing select-none
+                            ${animState === 'falling' ? 'particle-glow text-white' : ''}
+                            ${animState === 'surge' ? 'anim-surge' : ''}
+                            ${animState === 'pop' ? 'anim-pop' : ''}
+                        `}
+                        style={{
+                            left: `${bubblePos.x}%`,
+                            top: `${bubblePos.y}%`,
+                            transform: 'translate(-50%, -50%)',
+                            width: '90px',
+                            height: '90px',
+                            zIndex: 40,
+                            /* Enlarge target area slightly for fat fingers */
+                            touchAction: 'none'
+                        }}
+                    >
+                        {currentVerb?.base}
+                    </div>
+
+                    {/* Port Collection Area (Bottom) */}
+                    <div className="absolute bottom-0 w-full h-[25%] flex border-t-2 border-slate-800 bg-slate-950/80">
+                        {ports.map((portText, index) => {
+                            // Highlight the port slightly if the particle is hovering over it
+                            const isHovering = isDragging && bubblePos.y > 70 && 
+                                ((index === 0 && bubblePos.x <= 33.3) ||
+                                 (index === 1 && bubblePos.x > 33.3 && bubblePos.x <= 66.6) ||
+                                 (index === 2 && bubblePos.x > 66.6));
+
+                            return (
+                                <div key={index} className={`flex-1 port flex items-center justify-center border-r border-slate-800 last:border-0 transition-colors ${isHovering ? 'port-active' : ''}`}>
+                                    <div className="text-center w-full px-2">
+                                        <div className="text-xs font-scifi text-slate-500 mb-2 uppercase tracking-widest">Port 0{index + 1}</div>
+                                        <div className="font-bold text-slate-300 md:text-xl break-words">{portText}</div>
+                                    </div>
+                                </div>
+                            );
+                        })}
+                    </div>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
